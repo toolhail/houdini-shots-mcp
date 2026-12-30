@@ -1,6 +1,6 @@
 [project]
 name = "houdini-shots"
-version = "0.2.1"
+version = "0.3.0"
 description = "MCP server that turns plain prompts into Houdini scenes: modeling, FX, shaders, lighting and comp"
 requires-python = ">=3.11"
 dependencies = ["mcp>=2,<3"]

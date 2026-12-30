@@ -35,7 +35,7 @@ def connected() -> str | None:
 
 
 def _start_headless(wait=100):
-    RUN.mkdir(exist_ok=True)
+    RUN.mkdir(mode=0o700, parents=True, exist_ok=True)
     log = RUN / "headless.log"
     env = {**os.environ, "PYTHONPATH": str(ROOT)}
     env.pop("VIRTUAL_ENV", None)

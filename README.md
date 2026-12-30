@@ -49,6 +49,9 @@ Windows with Houdini 21.0. Paths for Linux and macOS are included but untested.
 **Apps that open `.mcpb` files, such as Claude Desktop:** download the file from
 [Releases](https://gitlab.com/naokioleo/houdini-shots-mcp/-/releases) and open it.
 
+**As a Claude Code plugin:** the repository is one. It needs `uv` and Python 3.11 or newer already installed. If the tools are missing the
+first time, the download was still running: open `/mcp` and reconnect. Try it with `claude --plugin-dir <this folder>`. To work in your open Houdini window as well, also follow steps 1 and 3 below.
+
 **Everything else:**
 
 1. `git clone https://gitlab.com/naokioleo/houdini-shots-mcp.git`, then run in that folder: `uv sync`
@@ -58,7 +61,8 @@ Windows with Houdini 21.0. Paths for Linux and macOS are included but untested.
    starts when needed and quits after 30 idle minutes. Undo with `uv run install.py --remove`.
 4. Optional, for Claude: copy `skills/houdini-shots` to `~/.claude/skills/`.
 
-The newest Houdini is used. Set `HOUDINI_SHOTS_HFS` to an install folder to choose another. Working in the window needs
+The newest Houdini is used. Set `HOUDINI_SHOTS_HFS` to an install folder to choose another, and `HOUDINI_SHOTS_OUT` to save
+somewhere else than `Houdini Shots` in your home folder. Shots you made with 0.2.1 or older stay in `shots` and still work. Working in the window needs
 a Houdini with Python 3.11.
 
 Houdini Apprentice adds a watermark and limits renders to 1280 x 720. The first `karma_xpu` frame takes about a minute.
@@ -81,6 +85,13 @@ Houdini Apprentice adds a watermark and limits renders to 1280 x 720. The first 
 Agents that show MCP prompts also get six starters: `scene`, `model`, `fx`, `shader`, `light` and `comp`. In Claude Code, for
 example: `/mcp__houdini-shots__model a brass desk lamp`.
 
+## What it runs and sends
+
+- Starts one small server on your computer with `uv`. The first start downloads the Python packages pinned in `uv.lock` from PyPI.
+- Starts your own Houdini in the background when a shot needs it, and Houdini's own movie tools.
+- Saves shots and renders in `Houdini Shots` in your home folder, and connection details in `.houdini_shots` beside it.
+- Sends nothing to us or anyone else: no account, no tracking. The agent you use sees your prompts and the pictures.
+
 ## Safety
 
 - The listener inside Houdini accepts connections from your own computer only, with a token that changes every run.
@@ -97,5 +108,7 @@ example: `/mcp__houdini-shots__model a brass desk lamp`.
 
 No Houdini licence needed: `check_core.py`, `check_language.py`, `check_vex.py`, `check_mcp.py`, `check_guide.py`. With one: `check_houdini.py`,
 `check_loop.py`, `check_emit.py`, `check_object.py`, `check_smoke.py`, `check_guide.py --build`. Run each with `uv run tests/<name>`.
+
+Problems or questions: hello@toolhail.com
 
 MIT licence. Not affiliated with SideFX. Houdini is their trademark. Reading list: [guide/sources.md](guide/sources.md).

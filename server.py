@@ -82,8 +82,9 @@ def _save_shot(shot: str, source: str, overwrite: bool) -> dict:
     if errors:
         raise specs.ShotError("Not saved, the VEX does not compile:\n" + as_json(errors))
     path = SHOTS / f"{shot}{'.shot' if specs.is_language(source) else '.toml'}"
+    SHOTS.mkdir(parents=True, exist_ok=True)
     path.write_text(source, encoding="utf-8")
-    if old and old != path:
+    if old and old != path and old.parent == SHOTS:  # the examples stay
         old.unlink()
     return {"saved": str(path), "vex_warnings": messages}
 

@@ -2,7 +2,7 @@
 import re
 import tomllib
 
-from .config import SHOTS
+from .config import EXAMPLES, SHOTS
 
 NAME = re.compile(r"[a-z][a-z0-9_]{0,39}")
 RUN_OVER = {"detail", "points", "prims", "vertices"}
@@ -156,7 +156,9 @@ def validate(spec: dict) -> dict:
 
 
 def files() -> list:
-    return sorted([*SHOTS.glob("*.shot"), *SHOTS.glob("*.toml")])
+    """The person's shots and the examples. Their own version wins when both have the same name."""
+    found = {p.stem: p for folder in (EXAMPLES, SHOTS) for kind in ("*.toml", "*.shot") for p in folder.glob(kind)}
+    return sorted(found.values(), key=lambda p: p.stem)
 
 
 def find(name: str):

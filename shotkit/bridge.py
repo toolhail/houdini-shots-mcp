@@ -37,7 +37,7 @@ def _serve(kind: str, dispatch):
         daemon_threads = True
 
     server = Server(("127.0.0.1", 0), Handler)
-    RUN.mkdir(exist_ok=True)
+    RUN.mkdir(mode=0o700, parents=True, exist_ok=True)
     path = RUN / f"{kind}.json"
     path.write_text(json.dumps({"port": server.server_address[1], "token": token, "pid": os.getpid(), "stamp": code_stamp()}))
     threading.Thread(target=server.serve_forever, daemon=True).start()

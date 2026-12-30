@@ -1,0 +1,38 @@
+{
+  "name": "houdini-shots",
+  "displayName": "Houdini Shots",
+  "version": "0.3.0",
+  "description": "Describe a shot in plain words and build it in Houdini: modeling, FX, shaders, lighting and comp. Unofficial; needs Houdini.",
+  "author": {
+    "name": "toolhail",
+    "url": "https://github.com/toolhail"
+  },
+  "homepage": "https://github.com/toolhail/houdini-shots-mcp",
+  "repository": "https://github.com/toolhail/houdini-shots-mcp",
+  "license": "MIT",
+  "keywords": [
+    "houdini",
+    "vfx",
+    "vex",
+    "3d",
+    "fx",
+    "shaders",
+    "lighting"
+  ],
+  "userConfig": {
+    "houdini_folder": {
+      "type": "string",
+      "title": "Houdini folder",
+      "description": "Houdini install folder. Leave empty to use the newest one found",
+      "required": false,
+      "default": ""
+    },
+    "shots_folder": {
+      "type": "string",
+      "title": "Shots folder",
+      "description": "Where shots and renders are saved. Leave empty for 'Houdini Shots' in your home folder",
+      "required": false,
+      "default": ""
+    }
+  }
+}

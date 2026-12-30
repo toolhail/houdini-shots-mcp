@@ -2,7 +2,7 @@
   "manifest_version": "0.4",
   "name": "houdini-shots-mcp",
   "display_name": "Houdini Shots",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Describe a shot in plain words and build it in Houdini: modeling, FX, shaders, lighting and comp.",
   "author": {"name": "Houdini Shots"},
   "homepage": "https://gitlab.com/naokioleo/houdini-shots-mcp",

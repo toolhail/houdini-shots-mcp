@@ -1,13 +1,18 @@
 """Paths shared by the MCP server and by the code running inside Houdini."""
+import hashlib
 import os
 import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SHOTS = ROOT / "shots"
+EXAMPLES = ROOT / "shots"
 GUIDE = ROOT / "guide"
-RUN = ROOT / ".run"
-RENDERS = ROOT / "renders"
+# Work and run files stay out of the program folder, which an update may replace.
+_out = os.environ.get("HOUDINI_SHOTS_OUT", "")
+OUT = Path(_out) if _out and not _out.startswith("${") else Path.home() / "Houdini Shots"
+SHOTS = OUT / "shots"
+RENDERS = OUT / "renders"
+RUN = Path.home() / ".houdini_shots"
 
 
 def _find_houdini() -> Path:
@@ -28,7 +33,7 @@ HFS = _find_houdini()
 
 def code_stamp() -> str:
     """Changes whenever the code that runs inside Houdini does."""
-    return str(max(p.stat().st_mtime_ns for p in (ROOT / "shotkit").glob("*.py")))
+    return hashlib.sha256(b"".join(p.read_bytes() for p in sorted((ROOT / "shotkit").glob("*.py")))).hexdigest()
 
 
 def tool(name: str) -> Path:
