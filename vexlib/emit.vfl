@@ -1,0 +1,54 @@
+// Every particle has its own birth moment, so nothing depends on frames or substeps.
+// A slot is reused once its particle dies, which keeps the point count constant.
+float rate = max(SET_rate, 1e-6), life = max(SET_life, 1e-6), now = @Time;
+int seed = SET_seed, slot = i@ptnum, slots = i@numpt;
+int newest = floor(now * rate);
+int born = newest - ((newest - slot) % slots + slots) % slots;
+float exact = (born + hs_rand(born, seed, 1)) / rate;
+// birth_steps above 0 is the usual way: births only on that many moments per frame. It is here for comparison.
+float moment = @TimeInc / max(SET_birth_steps, 1);
+float birth = SET_birth_steps > 0 ? ceil(exact / moment - 1e-4) * moment : exact;
+float age = now - birth;
+i@id = born;
+f@life = life;
+if (born < 0 || age < 0 || age >= life || birth < SET_start || birth > SET_stop) {
+    // Unused slot: hide it at the emitter with no size.
+    vector idle = {0, 0, 0} * emitter(now);
+    v@P = SET_local ? {0, 0, 0} : idle;
+    f@pscale = 0;
+    v@v = 0;
+    f@age = -1;
+    f@u = 1;
+} else {
+    vector spot = hs_dir(born, seed, 10) * pow(hs_rand(born, seed, 12), 1.0 / 3) * SET_radius;
+    vector aim = hs_cone(SET_axis, SET_spread, born, seed);
+    // Where the emitter was, and how it was moving and turning, at this particle's birth.
+    matrix then = emitter(birth);
+    float h = 1e-3;
+    vector at = spot * then;
+    vector carried = (spot * emitter(birth + h) - spot * emitter(birth - h)) / (2 * h);
+    matrix3 turn = matrix3(then);
+    vector vel = normalize(aim * turn) * SET_speed * fit01(hs_rand(born, seed, 13), 0.6, 1.0) + carried * SET_inherit;
+    // Flight and ground are solved in the world, so a turning emitter cannot tilt the ground or gravity.
+    int hits = hs_fly(at, vel, set(0, -(SET_gravity), 0), SET_wind, SET_drag, age, SET_ground, SET_bounce, SET_grip);
+    float swirl = SET_swirl;
+    if (swirl != 0) {
+        vector push = hs_swirl(at, SET_swirl_size, birth * 0.2, seed) * swirl * age;
+        at += push;
+        vel += push / max(age, 1e-3);
+        at.y = max(at.y, SET_ground);
+    }
+    if (SET_local) {
+        // Follow the emitter's position but not its rotation, for simulating around the origin.
+        vector here = {0, 0, 0} * emitter(now);
+        vector drift = ({0, 0, 0} * emitter(now + h) - {0, 0, 0} * emitter(now - h)) / (2 * h);
+        at -= here;
+        vel -= drift;
+    }
+    v@P = at;
+    v@v = vel;
+    f@age = age;
+    f@u = age / life;
+    i@hits = hits;
+    f@pscale = SET_size * fit01(hs_rand(born, seed, 14), 0.5, 1.3);
+}

@@ -1,0 +1,61 @@
+# Fast smoke with a ground. The usual trouble is puffs with holes between them. Here the source holds exactly the
+# particles born since the last frame, spread along the whole swept path, so the trail is solid at any speed.
+# A long trail belongs in world space: old smoke hardly moves there, and the ground stays put while the rocket rolls.
+shot "Rocket smoke" frames 60
+prompt "A fast spinning rocket flying low over the desert with a thick smoke trail."
+about "A rolling rocket leaves dense smoke at high speed. The trail has no gaps and spreads over the ground."
+
+control top_speed = 45 1..400 "Rocket speed in metres per second"
+control roll_speed = 720.0 -7200.0..7200.0 "Degrees per second"
+control detail = 0.09 0.02..0.5 "Smoke voxel size; halving it takes about 8 times longer"
+control exhaust = 5.0 0.0..100.0 "How hard smoke is thrown backwards, in metres per second"
+control steps = 3 1..20 "Smoke solver steps per frame"
+control birth_steps = 0 0..100 "0 is exact. 1 shows the usual way, one puff per frame"
+control smoke = 1.0 0.0..20.0 "Smoke amount"
+
+path climb {
+    // Distance along the track, easing in over half a second.
+    float s = -14 + $top_speed * (t < 0.5 ? t * t : t - 0.25);
+    pos = set(s, 1.5 + t * t * 0.4, 0.5 * sin(t * 6));
+    rot = set(t * $roll_speed, 0, 12);
+}
+
+puffs = emit(climb, rate=48000, life=0.0416667/$steps, speed=$exhaust, spread=70, axis=[-1, -0.5, 0], radius=0.22,
+             drag=0, gravity=0, inherit=0.1, ground=0.05, seed=3, birth_steps=$birth_steps)
+source = points(puffs) {
+    if (f@age < 0) removepoint(0, i@ptnum);
+    f@pscale = $detail * 2;
+    f@density = $smoke;
+    f@temperature = 1;
+    // Uneven smoke, fixed to its place on the path so it does not flicker.
+    f@density *= fit(noise(v@P * 1.3), 0.3, 0.7, 0.35, 1.3);
+}
+fields = volumerasterizeattributes(source, attributes="density temperature v", voxelsize=$detail, normalize=on)
+sim = pyrosolver(fields, divsize=$detail, substeps=$steps, minimumsubsteps=$steps, resize_padding=0.4, dissipation=0.03, buoyancylift=0.5, tempcooling=0.8,
+                 enable_turbulence=on, turbulence=2.5, turbulence_swirlsize=1.1,
+                 enable_disturbance=on, disturbance=5, disturbance_blocksize=0.35,
+                 source_voperator4="guide", source_accguidestr4=60, source_decguidestr4=0,
+                 closeystatus="below", closeyat=0)
+look = pyrobakevolume(sim, densityscale=6)
+
+body = tube(type="poly", rad=[0.2, 0.05], height=1.6, rows=2, cols=24, cap=on, orient="x")
+place = detail() {
+    vector pos, rot;
+    path_climb(@Time, pos, rot);
+    int pt = addpoint(0, pos);
+    setpointattrib(0, "orient", pt, eulertoquaternion(radians(rot), 0));
+}
+rocket = copy(body, place, material=paint)
+floor = grid(size=[400, 200], rows=2, cols=2, material=ground)
+all = merge(look, rocket, floor)
+
+material paint(color=[0.8, 0.12, 0.05], rough=0.3)
+material ground(color=[0.16, 0.14, 0.12], rough=0.8)
+light sun(distant, pos=[8, 14, 10], color=[1, 0.85, 0.68], intensity=2.2)
+light sky(env, color=[0.45, 0.6, 0.9], exposure=-1)
+
+camera focal=28
+camera 1 eye=[-7, 2.4, 11] look=[-13, 1.7, 0]
+camera 12 eye=[0, 2.4, 12] look=[-7, 1.8, 0]
+camera 30 eye=[33, 2.6, 13] look=[27, 1.9, 0]
+camera 60 eye=[90, 3.4, 13] look=[82, 3.4, 0]

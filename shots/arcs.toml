@@ -1,0 +1,132 @@
+title = "Electric arcs"
+prompt = "Lightning crackling between two metal balls."
+description = "Branching lightning crackles between two metal spheres."
+frames = 72
+motion_blur = false
+
+[params]
+arcs = { default = 5, min = 1, max = 60, help = "Arcs at once" }
+branches = { default = 3, min = 0, max = 30, help = "Side branches per arc" }
+gap = { default = 3.0, min = 0.5, max = 20.0, help = "Distance between the spheres" }
+jagged = { default = 0.3, min = 0.0, max = 3.0 }
+flicker = { default = 12.0, min = 0.5, max = 60.0, help = "New arc shapes per second" }
+thickness = { default = 0.012, min = 0.001, max = 0.2 }
+seed = { default = 1, min = 0, max = 100000 }
+
+[[nodes]]
+name = "bolts"
+over = "detail"
+vex = '''
+vector wobble(float u; float key; float size) {
+    // Midpoint-style jitter in three layers, pinned to zero at both ends.
+    vector sum = 0;
+    float amp = size, rate = 2.5;
+    for (int i = 0; i < 3; i++) {
+        sum += (vector(noise(set(u * rate, key * 3.17, i * 9.1))) - 0.5) * amp;
+        amp *= 0.55;
+        rate *= 2.6;
+    }
+    return sum * 2 * sqrt(max(0, u * (1 - u))) * 2;
+}
+int seed = chi("../../seed");
+float gap = chf("../../gap"), rough = chf("../../jagged"), thick = chf("../../thickness");
+int steps = 60;
+for (int a = 0; a < chi("../../arcs"); a++) {
+    // Each arc re-strikes on its own beat, and drifts a little in between.
+    float beat = @Time * chf("../../flicker") + random(a + 0.31) * 7;
+    float key = floor(beat) * 13.7 + a * 101.3 + seed * 7.7;
+    float fade = 1 - frac(beat) * 0.75;
+    vector d0 = normalize(sample_hemisphere({1, 0, 0}, set(random(key), random(key + 1))));
+    vector d1 = normalize(sample_hemisphere({-1, 0, 0}, set(random(key + 2), random(key + 3))));
+    vector p0 = set(-gap / 2, 1.2, 0) + d0 * 0.4, p1 = set(gap / 2, 1.2, 0) + d1 * 0.4;
+    int line = addprim(0, "polyline");
+    vector path[];
+    for (int i = 0; i <= steps; i++) {
+        float u = float(i) / steps;
+        vector at = lerp(p0, p1, u) + wobble(u, key + frac(beat) * 0.12, rough);
+        append(path, at);
+        int pt = addpoint(0, at);
+        setpointattrib(0, "pscale", pt, thick * fade);
+        addvertex(0, line, pt);
+    }
+    for (int b = 0; b < chi("../../branches"); b++) {
+        float bk = key + b * 17.9 + 5;
+        int from = int(fit01(random(bk), 5, steps - 10));
+        vector along = normalize(path[from + 5] - path[from]);
+        vector side = normalize(along + (vector(random(bk + 1)) - 0.5) * 2.2);
+        float reach = gap * fit01(random(bk + 2), 0.08, 0.3);
+        int twig = addprim(0, "polyline");
+        for (int i = 0; i <= 14; i++) {
+            float u = i / 14.0;
+            vector at = path[from] + side * reach * u + wobble(u, bk, rough * 0.35);
+            int pt = addpoint(0, at);
+            setpointattrib(0, "pscale", pt, thick * fade * 0.6 * (1 - u * 0.9));
+            addvertex(0, twig, pt);
+        }
+    }
+}
+'''
+
+[[nodes]]
+name = "wires"
+type = "polywire"
+inputs = ["bolts"]
+parms = { radius = 1.0, usescaleattrib = 1, scaleattrib = "pscale", div = 6 }
+material = "plasma"
+
+[[nodes]]
+name = "ball"
+type = "sphere"
+parms = { type = "polymesh", rows = 40, cols = 80, rad = [0.4, 0.4, 0.4] }
+
+[[nodes]]
+name = "ends"
+over = "detail"
+vex = '''
+float half = chf("../../gap") / 2;
+addpoint(0, set(-half, 1.2, 0));
+addpoint(0, set(half, 1.2, 0));
+'''
+
+[[nodes]]
+name = "balls"
+type = "copytopoints::2.0"
+inputs = ["ball", "ends"]
+material = "steel"
+
+[[nodes]]
+name = "floor"
+type = "grid"
+parms = { size = [60.0, 60.0], rows = 2, cols = 2 }
+material = "ground"
+
+[[nodes]]
+name = "all"
+type = "merge"
+inputs = ["wires", "balls", "floor"]
+
+[materials]
+plasma = { color = [0.0, 0.0, 0.0], emission = [0.45, 0.62, 1.0], emitint = 12.0 }
+steel = { color = [0.6, 0.62, 0.65], rough = 0.3, metallic = 0.7 }
+ground = { color = [0.05, 0.05, 0.06], rough = 0.2 }
+
+[camera]
+focal = 42.0
+keys = [
+  { frame = 1, eye = [0.8, 1.3, 7.0], target = [0.0, 1.1, 0.0] },
+  { frame = 72, eye = [-0.8, 1.2, 6.2], target = [0.0, 1.1, 0.0] },
+]
+
+[[lights]]
+name = "key"
+type = "grid"
+pos = [3.0, 5.0, 6.0]
+size = [5.0, 2.0]
+color = [0.6, 0.7, 1.0]
+exposure = 4.5
+
+[[lights]]
+name = "fill"
+type = "env"
+color = [0.2, 0.26, 0.45]
+intensity = 0.12

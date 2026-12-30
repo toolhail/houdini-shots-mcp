@@ -1,0 +1,89 @@
+title = "Terrain flyover"
+prompt = "A slow flight over rocky mountains with snow on the peaks."
+description = "The camera glides over procedural mountains with rock on steep faces and snow on high ground."
+frames = 168
+
+[params]
+height = { default = 14.0, min = 0.0, max = 60.0, help = "Mountain height in metres" }
+frequency = { default = 0.045, min = 0.002, max = 0.5, help = "Smaller makes wider mountains" }
+snow_line = { default = 0.45, min = 0.0, max = 1.0, help = "Share of the height where snow starts" }
+resolution = { default = 700, min = 20, max = 2500, help = "Grid points per side" }
+rock = { default = [0.13, 0.105, 0.09], color = true }
+grass = { default = [0.1, 0.12, 0.045], color = true }
+seed = { default = 4, min = 0, max = 100000 }
+
+[[nodes]]
+name = "ground"
+type = "grid"
+parms = { size = [160.0, 160.0], rows = "=ch('../../resolution')", cols = "=ch('../../resolution')" }
+
+[[nodes]]
+name = "mountains"
+over = "points"
+inputs = ["ground"]
+vex = '''
+float ridges(vector at) {
+    // Ridged noise: each finer layer is stronger where the previous one was high.
+    float sum = 0, amp = 0.5, weight = 1;
+    vector q = at;
+    for (int i = 0; i < 8; i++) {
+        float n = 1 - abs(2 * noise(q) - 1);
+        n = n * n * weight;
+        weight = clamp(n * 2, 0, 1);
+        sum += n * amp;
+        amp *= 0.5;
+        q = q * 2.03 + {13.7, 4.1, 9.2};
+    }
+    return sum;
+}
+vector q = set(v@P.x, 0, v@P.z) * chf("../../frequency") + set(chi("../../seed") * 17.3, 0, chi("../../seed") * 5.9);
+q += (vector(noise(q * 0.7)) - 0.5) * 0.8;
+// A valley runs down the middle so the camera has somewhere to fly.
+float valley = smooth(0, 15, abs(v@P.x + 5 * sin(v@P.z * 0.05)));
+float h = ridges(q) * lerp(0.4, 1.0, valley);
+v@P.y = h * chf("../../height");
+f@level = h;
+'''
+
+[[nodes]]
+name = "normals"
+type = "normal"
+inputs = ["mountains"]
+parms = { type = 0 }
+
+[[nodes]]
+name = "paint"
+over = "points"
+inputs = ["normals"]
+vex = '''
+float flat = normalize(v@N).y;
+float patchy = noise(v@P * 0.9) - 0.5;
+vector col = lerp(chv("../../rock"), chv("../../grass"), smooth(0.8, 0.97, flat + patchy * 0.15));
+float line = chf("../../snow_line");
+float snow = smooth(line - 0.05, line + 0.1, f@level + patchy * 0.15) * smooth(0.55, 0.75, flat);
+v@Cd = lerp(col, {0.82, 0.86, 0.92}, snow);
+'''
+
+[materials]
+land = { color = [1.0, 1.0, 1.0], basecolor_usePointColor = 1, rough = 0.85, reflect = 0.3 }
+
+[camera]
+focal = 28.0
+keys = [
+  { frame = 1, eye = [0.0, 13.0, 72.0], target = [0.0, 4.5, 40.0] },
+  { frame = 84, eye = [3.0, 11.5, 38.0], target = [-2.0, 4.5, 6.0] },
+  { frame = 168, eye = [-2.0, 12.5, 6.0], target = [2.0, 5.0, -28.0] },
+]
+
+[[lights]]
+name = "sun"
+type = "distant"
+pos = [60.0, 28.0, 10.0]
+color = [1.0, 0.82, 0.62]
+intensity = 2.5
+
+[[lights]]
+name = "sky"
+type = "env"
+color = [0.42, 0.58, 0.9]
+intensity = 0.7

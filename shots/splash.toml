@@ -1,0 +1,116 @@
+title = "Splash"
+prompt = "A thick red liquid crown splash in slow motion."
+description = "A drop hits a pool: a crown of liquid rises, breaks into beads and falls back. Works as water, paint or blood."
+frames = 60
+fps = 48
+
+[params]
+strength = { default = 3.2, min = 0.5, max = 12.0, help = "Upward launch speed in metres per second" }
+spikes = { default = 16, min = 3, max = 60, help = "Fingers around the crown" }
+density = { default = 5000, min = 100, max = 60000, help = "Liquid particles" }
+detail = { default = 0.018, min = 0.005, max = 0.1, help = "Surface voxel size; smaller is finer and slower" }
+start = { default = 0.15, min = 0.0, max = 10.0, help = "Seconds until the drop lands" }
+tint = { default = [0.35, 0.004, 0.006], color = true }
+seed = { default = 1, min = 0, max = 100000 }
+
+[[nodes]]
+name = "crown"
+over = "detail"
+vex = '''
+float hit = chf("../../start"), t = @Time - hit;
+int seed = chi("../../seed"), total = chi("../../density");
+float power = chf("../../strength"), g = 9.81, voxel = chf("../../detail");
+// The falling drop, before contact.
+if (t < 0) {
+    vector at = set(0, 0.16 - t * power - 0.5 * g * t * t, 0);
+    int drop = addpoint(0, at);
+    setpointattrib(0, "pscale", drop, 0.14);
+}
+for (int i = 0; i < total && t >= 0; i++) {
+    float a = random(set(float(i), float(seed), 1.0));
+    float b = random(set(float(i), float(seed), 2.0));
+    float c = random(set(float(i), float(seed), 3.0));
+    float d = random(set(float(i), float(seed), 4.0));
+    float angle = a * 2 * PI;
+    // Fingers: liquid gathers and flies faster at evenly spaced angles.
+    float phase = angle * chi("../../spikes") + noise(set(float(seed), 7.1, 0)) * 6;
+    float finger = pow(0.5 + 0.5 * cos(phase), 3);
+    angle -= sin(phase) / chi("../../spikes") * 0.55 * b;
+    float born = c * 0.09;
+    float age = t - born;
+    if (age < 0) continue;
+    float up = power * fit01(b, 0.12, 0.72 + 0.45 * finger);
+    float out = power * 0.3 * fit01(d, 0.85, 1.1) * (0.75 + 0.35 * b);
+    float r = 0.16 + out * age / (1 + 0.8 * age);
+    float y = up * age - 0.5 * g * age * age;
+    if (y < -0.03) continue;
+    vector pos = set(cos(angle) * r, y, sin(angle) * r);
+    pos += curlnoise(pos * 3 + set(0, float(seed), 0)) * 0.05 * age;
+    int pt = addpoint(0, pos);
+    float size = fit01(pow(d, 4), 0.016, 0.034) * (1 + finger * 0.5) * smooth(-0.03, 0.03, y);
+    setpointattrib(0, "pscale", pt, max(size, voxel * 1.6));
+}
+'''
+
+[[nodes]]
+name = "volume"
+type = "vdbfromparticles"
+inputs = ["crown"]
+parms = { voxelsize = "=ch('../../detail')" }
+
+[[nodes]]
+name = "smooth_volume"
+type = "vdbsmoothsdf"
+inputs = ["volume"]
+
+[[nodes]]
+name = "surface"
+type = "convertvdb"
+inputs = ["smooth_volume"]
+parms = { conversion = "poly" }
+
+[[nodes]]
+name = "pool"
+type = "grid"
+parms = { size = [8.0, 8.0], rows = 260, cols = 260 }
+
+[[nodes]]
+name = "ripples"
+over = "points"
+inputs = ["pool"]
+vex = '''
+// Rings travel outwards at a fixed speed and fade with distance and time.
+float t = max(0, @Time - chf("../../start"));
+float r = length(set(v@P.x, 0, v@P.z));
+float front = t * 1.5;
+float ring = sin((r - front) * 26) * exp(-abs(r - front) * 5) * exp(-r * 0.7) * smooth(0, 0.15, t);
+v@P.y += ring * 0.045 * min(chf("../../strength") / 3.2, 2);
+v@P.y -= 0.12 * exp(-r * r * 22) * exp(-t * 3) * smooth(0, 0.06, t);
+'''
+
+[[nodes]]
+name = "liquid"
+type = "merge"
+inputs = ["surface", "ripples"]
+
+[[nodes]]
+name = "tinted"
+over = "points"
+inputs = ["liquid"]
+vex = '''v@Cd = chv("../../tint");'''
+
+[[nodes]]
+name = "normals"
+type = "normal"
+inputs = ["tinted"]
+parms = { type = 0 }
+
+[materials]
+liquid = { color = [1.0, 1.0, 1.0], basecolor_usePointColor = 1, rough = 0.06, ior = 1.35, coat = 1.0, coatrough = 0.03 }
+
+[camera]
+focal = 60.0
+keys = [
+  { frame = 1, eye = [0.0, 0.9, 3.4], target = [0.0, 0.2, 0.0] },
+  { frame = 60, eye = [0.5, 0.7, 3.0], target = [0.0, 0.22, 0.0] },
+]

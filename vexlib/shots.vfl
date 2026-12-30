@@ -1,0 +1,111 @@
+// VEX functions available in every shot by name. Only the ones a wrangle uses are copied into it,
+// so scenes keep working for people who do not have this tool.
+
+float hs_rand(int id; int seed; int slot) {
+    // Repeatable random number: slot gives independent numbers for the same id.
+    return random(set(float(id), float(seed) + 0.37, float(slot) + 0.71));
+}
+
+vector hs_dir(int id; int seed; int slot) {
+    // Even random direction on a sphere.
+    return normalize(sample_direction_uniform(set(hs_rand(id, seed, slot), hs_rand(id, seed, slot + 50))));
+}
+
+vector hs_cone(vector axis; float degrees; int id; int seed) {
+    // Even random direction inside a cone around axis.
+    float c = lerp(1.0, cos(radians(clamp(degrees, 0, 180))), hs_rand(id, seed, 201));
+    float a = hs_rand(id, seed, 202) * 2 * PI, s = sqrt(max(0, 1 - c * c));
+    return qrotate(dihedral({0, 0, 1}, normalize(axis)), set(s * cos(a), s * sin(a), c));
+}
+
+vector hs_air_pos(vector p, v, pull, wind; float drag, t) {
+    // Exact position after t seconds with gravity, wind and air drag.
+    if (drag < 1e-4) return p + v * t + 0.5 * pull * t * t;
+    vector settle = wind + pull / drag;
+    return p + settle * t + (v - settle) * (1 - exp(-drag * t)) / drag;
+}
+
+vector hs_air_vel(vector v, pull, wind; float drag, t) {
+    if (drag < 1e-4) return v + pull * t;
+    vector settle = wind + pull / drag;
+    return settle + (v - settle) * exp(-drag * t);
+}
+
+int hs_fly(vector p, v; vector pull, wind; float drag, t, ground, bounce, grip) {
+    // Move p and v forward by t seconds, bouncing on a flat ground at the exact moment of contact.
+    // Returns the number of hits. No time steps: cost does not depend on speed.
+    float left = t;
+    int hits = 0;
+    if (p.y < ground) p.y = ground;
+    while (left > 1e-6 && hits < 16) {
+        vector end = hs_air_pos(p, v, pull, wind, drag, left);
+        float hit = -1, lo = 0, hi = left;
+        // Height rises then falls, so check the low end after the top of the arc.
+        float top = 0;
+        if (v.y > 0) {
+            float a = 0, b = left;
+            if (hs_air_vel(v, pull, wind, drag, left).y < 0) {
+                for (int i = 0; i < 24; i++) { float m = (a + b) / 2; if (hs_air_vel(v, pull, wind, drag, m).y > 0) a = m; else b = m; }
+                top = b;
+            } else top = left;
+        }
+        if (end.y < ground && top < left) {
+            lo = top;
+            for (int i = 0; i < 28; i++) { float m = (lo + hi) / 2; if (hs_air_pos(p, v, pull, wind, drag, m).y > ground) lo = m; else hi = m; }
+            hit = hi;
+        }
+        if (hit < 0) { p = end; v = hs_air_vel(v, pull, wind, drag, left); return hits; }
+        p = hs_air_pos(p, v, pull, wind, drag, hit);
+        v = hs_air_vel(v, pull, wind, drag, hit);
+        p.y = ground;
+        left -= hit;
+        hits++;
+        v *= set(1 - grip, -bounce, 1 - grip);
+        if (abs(v.y) < 0.08) {
+            // Too slow to bounce: slide to a stop.
+            float slow = 2 + 10 * grip;
+            v.y = 0;
+            p += v * (1 - exp(-slow * left)) / slow;
+            v *= exp(-slow * left);
+            return hits;
+        }
+    }
+    return hits;
+}
+
+float hs_ease(float u) {
+    float x = clamp(u, 0, 1);
+    return x * x * x * (x * (x * 6 - 15) + 10);
+}
+
+float hs_spring(float t, speed, damping) {
+    // 0 to 1 with overshoot. damping 1 has none.
+    if (t <= 0) return 0;
+    float z = clamp(damping, 0.01, 0.999), w = speed * sqrt(1 - z * z);
+    return 1 - exp(-z * speed * t) * (cos(w * t) + z * speed / w * sin(w * t));
+}
+
+float hs_ridge(vector at; int layers) {
+    // Mountain-like noise with sharp crests, roughly 0 to 1.
+    float sum = 0, amp = 0.5, weight = 1;
+    vector q = at;
+    for (int i = 0; i < layers; i++) {
+        float n = 1 - abs(2 * noise(q) - 1);
+        n = n * n * weight;
+        weight = clamp(n * 2, 0, 1);
+        sum += n * amp;
+        amp *= 0.5;
+        q = q * 2.03 + {13.7, 4.1, 9.2};
+    }
+    return sum;
+}
+
+vector hs_swirl(vector at; float size, t; int seed) {
+    // Smooth swirling offset that never bunches points up.
+    return curlnoise(at / max(size, 1e-4) + set(0, t, seed * 7.13));
+}
+
+vector4 hs_face(vector dir) {
+    // Orientation that points +Z along dir.
+    return length2(dir) < 1e-12 ? {0, 0, 0, 1} : dihedral({0, 0, 1}, normalize(dir));
+}

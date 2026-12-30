@@ -1,0 +1,133 @@
+title = "Kinetic title"
+prompt = "3D title letters that drop in one after another and bounce into place."
+description = "3D letters drop in one after another, overshoot on a spring and settle."
+frames = 84
+
+[params]
+text = { default = "HOUDINI", help = "Words to show" }
+depth = { default = 0.22, min = 0.01, max = 2.0, help = "Letter thickness" }
+stagger = { default = 0.09, min = 0.0, max = 2.0, help = "Seconds between letters" }
+drop = { default = 3.0, min = 0.0, max = 20.0, help = "Height the letters fall from" }
+stiffness = { default = 13.0, min = 1.0, max = 60.0, help = "Spring speed" }
+damping = { default = 0.42, min = 0.05, max = 1.0, help = "1 settles without overshoot" }
+tint = { default = [0.95, 0.72, 0.28], color = true }
+
+[[nodes]]
+name = "letters"
+type = "font"
+parms = { text = "`chs('../../text')`", fontsize = 1.4 }
+
+[[nodes]]
+name = "thick"
+type = "polyextrude::2.0"
+inputs = ["letters"]
+parms = { dist = "=ch('../../depth')", outputback = 1 }
+
+[[nodes]]
+name = "pieces"
+type = "connectivity"
+inputs = ["thick"]
+parms = { connecttype = 1, attribname = "piece" }
+
+[[nodes]]
+name = "centres"
+over = "detail"
+inputs = ["pieces"]
+vex = '''
+// Bounding box of every letter piece, stored once for the animation below.
+int count = 0;
+for (int i = 0; i < nprimitives(0); i++) count = max(count, prim(0, "piece", i) + 1);
+vector lo[], hi[];
+for (int i = 0; i < count; i++) { append(lo, set(1e9, 1e9, 1e9)); append(hi, set(-1e9, -1e9, -1e9)); }
+for (int i = 0; i < nprimitives(0); i++) {
+    int k = prim(0, "piece", i);
+    foreach (int pt; primpoints(0, i)) {
+        vector at = point(0, "P", pt);
+        lo[k] = min(lo[k], at);
+        hi[k] = max(hi[k], at);
+    }
+}
+v[]@lo = lo;
+v[]@hi = hi;
+'''
+
+[[nodes]]
+name = "spring"
+over = "points"
+inputs = ["centres"]
+vex = '''
+vector lo[] = detail(0, "lo"), hi[] = detail(0, "hi");
+int k = prim(0, "piece", pointprims(0, i@ptnum)[0]);
+vector mid = (lo[k] + hi[k]) / 2;
+vector all_lo, all_hi;
+getbbox(0, all_lo, all_hi);
+// Order by position, so parts of one letter arrive together.
+float order = (mid.x - all_lo.x) / max(all_hi.x - all_lo.x, 0.001) * max(len(lo) - 1, 0);
+float t = @Time - 0.15 - order * chf("../../stagger");
+float w = chf("../../stiffness"), z = min(chf("../../damping"), 0.999);
+float wd = w * sqrt(1 - z * z);
+float off = t <= 0 ? 1 : exp(-z * w * t) * (cos(wd * t) + z * w / wd * sin(wd * t));
+float grow = smooth(0, 0.12, t);
+vector local = (v@P - mid) * grow;
+matrix3 turn = ident();
+rotate(turn, off * 0.9, {1, 0, 0});
+v@P = local * turn + mid + set(0, off * chf("../../drop"), 0);
+v@P -= set((all_lo.x + all_hi.x) / 2, all_lo.y, 0);
+'''
+
+[[nodes]]
+name = "shaded"
+type = "normal"
+inputs = ["spring"]
+parms = { cuspangle = 35.0 }
+material = "gold"
+
+[[nodes]]
+name = "tinted"
+over = "points"
+inputs = ["shaded"]
+vex = '''v@Cd = chv("../../tint");'''
+
+[[nodes]]
+name = "floor"
+type = "grid"
+parms = { size = [80.0, 80.0], rows = 2, cols = 2 }
+material = "ground"
+
+[[nodes]]
+name = "all"
+type = "merge"
+inputs = ["tinted", "floor"]
+
+[materials]
+gold = { color = [1.0, 1.0, 1.0], basecolor_usePointColor = 1, rough = 0.22, metallic = 0.55 }
+ground = { color = [0.04, 0.04, 0.05], rough = 0.55 }
+
+[camera]
+focal = 40.0
+keys = [
+  { frame = 1, eye = [-1.5, 1.0, 9.5], target = [0.0, 0.8, 0.0] },
+  { frame = 84, eye = [0.8, 0.8, 8.5], target = [0.0, 0.6, 0.0] },
+]
+
+[[lights]]
+name = "front"
+type = "grid"
+pos = [-4.0, 5.0, 9.0]
+size = [6.0, 3.0]
+color = [1.0, 0.94, 0.86]
+exposure = 7.0
+
+[[lights]]
+name = "rim"
+type = "grid"
+pos = [4.0, 5.0, -5.0]
+size = [5.0, 2.0]
+color = [0.6, 0.75, 1.0]
+exposure = 5.0
+
+[[lights]]
+name = "sky"
+type = "env"
+color = [0.3, 0.38, 0.55]
+exposure = -2.0

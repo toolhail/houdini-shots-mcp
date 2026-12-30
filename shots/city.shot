@@ -1,0 +1,64 @@
+shot "Night city" frames 96
+prompt "A small city at night seen from a low helicopter, lit windows, wet streets."
+about "A whole scene: blocks of towers from one box, windows drawn by a shader, wet ground and a slow camera flight."
+control seed = 4 0..999
+control tallest = 9.0 2.0..20.0 "Tallest tower"
+control lit = 0.4 0.0..1.0 "Share of windows with the light on"
+
+plots = detail() {
+    for (int x = -11; x <= 11; x++) for (int z = -11; z <= 11; z++) {
+        if (x % 4 == 0 || z % 4 == 0) continue;              // streets
+        int id = (x + 50) * 100 + z + 50;
+        float centre = exp(-(x * x + z * z) / 60.0);
+        float tall = 0.6 + $tallest * centre * pow(hs_rand(id, $seed, 1), 1.6) + hs_rand(id, $seed, 2) * 0.9;
+        int pt = addpoint(0, set(x, 0, z));
+        setpointattrib(0, "scale", pt, set(0.62 + 0.3 * hs_rand(id, $seed, 3), tall, 0.62 + 0.3 * hs_rand(id, $seed, 4)));
+    }
+}
+tower = box(t=[0, 0.5, 0])
+towers = copy(tower, plots)
+# Window grid: which cell each piece of wall belongs to is worked out in the shader from these.
+faces = normal(towers, type="typeprim")
+walls = vertices(faces) {
+    vector n = normalize(prim_normal(0, @primnum, 0.5, 0.5));
+    v@win = abs(n.y) > 0.5 ? {-1, -1, 0} : set(abs(n.x) > 0.5 ? v@P.z : v@P.x, v@P.y, abs(n.x) > 0.5 ? 1 : 0);
+}
+buildings = null(walls, material=facade)
+street = grid(size=[90, 90], rows=2, cols=2, material=wet)
+all = merge(buildings, street)
+
+shader facade {
+    at = geompropvalue(geomprop="win", signature="vector3")
+    axis = separate3v(at)
+    column = multiply(in1=axis.outx, in2=6)
+    row = multiply(in1=axis.outy, in2=5)
+    cu = floor(column)
+    cv = floor(row)
+    fu = modulo(in1=column, in2=1)
+    fv = modulo(in1=row, in2=1)
+    left = ifgreater(value1=fu, value2=0.3, in1=1, in2=0)
+    bottom = ifgreater(value1=fv, value2=0.35, in1=1, in2=0)
+    pane = multiply(in1=left, in2=bottom)
+    wall = ifgreater(value1=axis.outy, value2=0.15, in1=pane, in2=0)
+    cell = combine3(in1=cu, in2=cv, in3=axis.outz)
+    chance = cellnoise3d(position=cell)
+    window = ifgreater(value1=$lit, value2=chance, in1=wall, in2=0)
+    warm = mix(fg=[1, 0.62, 0.28], bg=[0.75, 0.85, 1], mix=chance)
+    look = standard_surface(base=1, base_color=[0.03, 0.035, 0.045], specular_roughness=0.35, emission=window, emission_color=warm)
+}
+shader wet {
+    puddle = unifiednoise3d(freq=[0.7, 0.7, 0.7], octaves=4)
+    rough = mix(fg=0.45, bg=0.06, mix=puddle)
+    look = standard_surface(base=1, base_color=[0.012, 0.013, 0.016], specular_roughness=rough)
+}
+light sky(env, color=[0.12, 0.2, 0.42], exposure=-1.2)
+light moon(distant, pos=[-10, 14, -6], kelvin=10000, intensity=0.12)
+
+camera focal=32
+camera 1 eye=[-15, 7, 17] look=[0, 2.2, 0]
+camera 96 eye=[9, 5, 18] look=[0, 2.6, 0]
+
+comp {
+    haze = glow(picture, threshold=0.7, bright=0.6, size=0.02)
+    final = vignette(haze, bright=0.4, circle_radius=0.9, blur=0.5)
+}

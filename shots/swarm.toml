@@ -1,0 +1,130 @@
+title = "Swarm"
+prompt = "Thousands of tiny cubes swirl in and lock together into a shape."
+description = "A cloud of tiny cubes swirls in and locks together into a shape, bottom to top."
+frames = 144
+
+[params]
+count = { default = 20000, min = 10, max = 500000, help = "Number of cubes" }
+shape = { default = 0, min = 0, max = 3, help = "0 pig head, 1 rubber toy, 2 sphere, 3 torus" }
+start = { default = 0.3, min = 0.0, max = 20.0, help = "Seconds before the first cube lands" }
+build_time = { default = 3.0, min = 0.1, max = 30.0, help = "Seconds from the first landing to the last" }
+flight = { default = 1.6, min = 0.1, max = 10.0, help = "Seconds each cube takes to fly in" }
+spread = { default = 3.0, min = 0.1, max = 20.0, help = "How far out the swarm starts" }
+swirl = { default = 1.2, min = 0.0, max = 6.0, help = "Turns around the shape on the way in" }
+cube_size = { default = 0.018, min = 0.001, max = 0.5 }
+tint = { default = [0.55, 0.58, 0.62], color = true }
+glow = { default = [1.0, 0.12, 0.04], color = true, help = "Colour while flying" }
+seed = { default = 1, min = 0, max = 100000 }
+
+[[nodes]]
+name = "pig"
+type = "testgeometry_pighead"
+
+[[nodes]]
+name = "toy"
+type = "testgeometry_rubbertoy"
+
+[[nodes]]
+name = "ball"
+type = "sphere"
+parms = { type = "poly", freq = 8 }
+
+[[nodes]]
+name = "ring"
+type = "torus"
+parms = { rows = 40, cols = 80 }
+
+[[nodes]]
+name = "pick"
+type = "switch"
+inputs = ["pig", "toy", "ball", "ring"]
+parms = { input = "=ch('../../shape')" }
+
+[[nodes]]
+name = "fit"
+over = "points"
+inputs = ["pick"]
+vex = '''
+// Stand the shape on the floor, two metres across its longest side.
+vector lo, hi;
+getbbox(0, lo, hi);
+vector size = hi - lo;
+v@P = (v@P - set((lo.x + hi.x) / 2, lo.y, (lo.z + hi.z) / 2)) * 2 / max(size.x, max(size.y, size.z));
+'''
+
+[[nodes]]
+name = "normals"
+type = "normal"
+inputs = ["fit"]
+parms = { type = 0 }
+
+[[nodes]]
+name = "scatter"
+type = "scatter::2.0"
+inputs = ["normals"]
+parms = { npts = "=ch('../../count')", seed = "=ch('../../seed')", relaxpoints = 0 }
+
+[[nodes]]
+name = "fly"
+over = "points"
+inputs = ["scatter"]
+vex = '''
+int seed = chi("../../seed");
+float a = random(set(float(i@ptnum), float(seed), 1.0));
+float b = random(set(float(i@ptnum), float(seed), 2.0));
+float c = random(set(float(i@ptnum), float(seed), 3.0));
+vector home = v@P;
+float order = clamp(home.y / 2 * 0.8 + a * 0.2, 0, 1);
+float land = chf("../../start") + chf("../../flight") * 0.5 + order * chf("../../build_time");
+float u = clamp((@Time - (land - chf("../../flight"))) / chf("../../flight"), 0, 1);
+float ease = u * u * (3 - 2 * u);
+float away = 1 - ease;
+
+// Start on a drifting shell and spiral towards home.
+vector out = normalize(sample_direction_uniform(set(b, c)));
+vector from = {0, 1, 0} + out * chf("../../spread") * fit01(a, 0.7, 1.3);
+from += curlnoise(from * 0.6 + set(0, @Time * 0.25, float(seed))) * 0.35;
+vector pos = lerp(from, home, ease);
+float angle = away * chf("../../swirl") * 2 * PI;
+pos = set(pos.x * cos(angle) - pos.z * sin(angle), pos.y, pos.x * sin(angle) + pos.z * cos(angle));
+pos += curlnoise(home * 2 + set(0, @Time * 0.5, 0)) * 0.5 * away * ease;
+
+float since = max(0, @Time - land);
+float hot = max(away, exp(-since * 4));
+v@P = pos;
+p@orient = slerp(quaternion((1 - u) * (6 + 10 * b), out), dihedral({0, 0, 1}, normalize(v@N)), ease);
+f@pscale = chf("../../cube_size") * fit01(c, 0.7, 1.3) * smooth(0, 0.1, u + 0.02);
+v@Cd = lerp(chv("../../tint") * fit01(b, 0.6, 1.1), chv("../../glow"), hot);
+'''
+
+[[nodes]]
+name = "cube"
+type = "box"
+
+[[nodes]]
+name = "copies"
+type = "copytopoints::2.0"
+inputs = ["cube", "fly"]
+material = "metal"
+
+[[nodes]]
+name = "floor"
+type = "grid"
+parms = { size = [80.0, 80.0], rows = 2, cols = 2 }
+material = "ground"
+
+[[nodes]]
+name = "all"
+type = "merge"
+inputs = ["copies", "floor"]
+
+[materials]
+metal = { color = [1.0, 1.0, 1.0], basecolor_usePointColor = 1, rough = 0.28, metallic = 0.8 }
+ground = { color = [0.03, 0.03, 0.035], rough = 0.6 }
+
+[camera]
+focal = 45.0
+keys = [
+  { frame = 1, eye = [3.2, 1.2, 6.5], target = [0.0, 1.0, 0.0] },
+  { frame = 144, eye = [-2.2, 1.6, 4.8], target = [0.0, 0.95, 0.0] },
+]

@@ -1,0 +1,46 @@
+shot "Enamel mug" frames 72
+prompt "Model a camping mug with chipped blue enamel and light it like a product photo."
+about "Modeling and shading: a turned profile, a swept handle, and a shader that chips the enamel to rusty steel."
+control chips = 0.62 0.4..0.9 "Lower means more chips"
+control height = 1.15 0.6..2.5 "Mug height"
+
+# The profile of the wall, outside then inside, turned around the middle.
+profile = detail() {
+    vector p[] = array({0,0,0}, {.44,0,0}, {.5,.05,0}, {.5,.95,0}, {.53,1,0}, {.51,1.02,0}, {.47,1,0}, {.46,.08,0}, {.42,.05,0}, {0,.05,0});
+    int line = addprim(0, "polyline");
+    foreach (vector at; p) addvertex(0, line, addpoint(0, at * set(1, $height, 1)));
+}
+fine = resample(profile, length=0.02)
+cup = revolve(fine, divs=96)
+grip = detail() {
+    int line = addprim(0, "polyline");
+    for (int i = 0; i <= 40; i++) {
+        float a = fit(i, 0, 40, -1.45, 1.45);
+        addvertex(0, line, addpoint(0, set(.46 + .33 * cos(a), $height * .52 + .3 * sin(a), 0)));
+    }
+}
+handle = sweep::2.0(grip, surfaceshape="tube", radius=0.045, cols=20, endcaptype="grid")
+both = merge(cup, handle)
+smooth = normal(both, type="typevertex", cuspangle=50)
+mug = null(smooth, material=enamel)
+table = grid(size=[14, 14], rows=2, cols=2, material=paper)
+all = merge(mug, table)
+
+shader enamel {
+    big = unifiednoise3d(freq=[3, 3, 3], octaves=5)
+    small = unifiednoise3d(freq=[16, 16, 16], octaves=3)
+    rough_edge = mix(fg=small, bg=big, mix=0.25)
+    chip = smoothstep(in=rough_edge, low=$chips, high=$chips + 0.02)
+    rust = mix(fg=[0.22, 0.07, 0.025], bg=[0.09, 0.085, 0.08], mix=small)
+    colour = mix(fg=rust, bg=[0.015, 0.07, 0.24], mix=chip)
+    rough = mix(fg=0.65, bg=0.12, mix=chip)
+    look = standard_surface(base=1, base_color=colour, specular_roughness=rough)
+}
+material paper(color=[0.62, 0.58, 0.52], rough=0.6)
+
+light key(grid, pos=[-3, 4, 3], size=[2.5, 2.5], kelvin=5200, exposure=5.2, aim=[0, 0.5, 0])
+light edge(grid, pos=[3.5, 2, -2.5], size=[0.6, 3], kelvin=7500, exposure=5.5, aim=[0, 0.5, 0])
+light sky(env, color=[0.7, 0.75, 0.85], exposure=-2.2)
+camera focal=70
+camera 1 eye=[1.6, 1.7, 4.2] look=[0.12, 0.55, 0]
+camera 72 eye=[2.6, 1.5, 3.6] look=[0.12, 0.55, 0]

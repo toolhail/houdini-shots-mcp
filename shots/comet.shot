@@ -1,0 +1,41 @@
+# A very fast emitter that also spins, over a floor. Every spark is born at its own exact moment.
+shot "Comet" frames 96
+prompt "A very fast glowing comet that spins, bounces sparks off the ground and leaves a trail with no gaps."
+about "A spinning emitter races around at 40 m/s, throwing sparks that bounce on the floor. No substeps."
+
+control rate = 120000 1..5000000 "Sparks born per second"
+control laps = 1.6 0..20.0 "Laps per second"
+control spin = 900.0 -20000.0..20000.0 "Emitter turn speed in degrees per second"
+control speed = 5.0 0.0..100.0 "How hard sparks are thrown"
+control inherit = 0.25 0.0..1.0 "How much of the emitter's motion sparks keep"
+control size = 0.012 0.001..0.5
+control hot = color(1, 0.75, 0.35)
+control cool = color(0.9, 0.08, 0.02)
+control seed = 1 0..100000
+
+path flight {
+    float a = t * $laps * 2 * PI;
+    pos = set(cos(a) * 4, 1.6 + sin(a * 0.5) * 0.9, sin(a) * 2.2);
+    rot = set(0, 0, t * $spin);
+}
+
+sparks = emit(flight, rate=$rate, life=0.9, speed=$speed, spread=16, axis=[1, 0, 0], radius=0.05,
+              inherit=$inherit, drag=1.4, ground=0, bounce=0.45, grip=0.25, size=$size, seed=$seed)
+
+glow = points(sparks) {
+    v@Cd = lerp($hot, $cool, smooth(0.05, 0.7, f@u)) * pow(1 - f@u, 1.5);
+    if (f@pscale > 0) f@pscale *= 1 - 0.6 * f@u;
+}
+lit = null(glow, material=spark)
+
+floor = grid(size=[60, 60], rows=2, cols=2, material=ground)
+all = merge(lit, floor)
+
+material spark(color=[0, 0, 0], emission=[1, 1, 1], emitint=6, emitcolor_usePointColor=1)
+material ground(color=[0.05, 0.05, 0.06], rough=0.45)
+light sky(env, color=[0.2, 0.26, 0.4], exposure=-2.5)
+light key(grid, pos=[4, 6, 5], size=[5, 3], exposure=4)
+
+camera focal=32
+camera 1 eye=[1.5, 2.4, 10] look=[0, 1.0, 0]
+camera 96 eye=[-1.5, 2.0, 9] look=[0, 1.0, 0]

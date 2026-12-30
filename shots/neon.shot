@@ -1,0 +1,54 @@
+shot "Neon sign" frames 72
+prompt "A pink neon sign saying OPEN on a brick wall at night, with glow and a slight film look."
+about "Lighting and comp: glowing tubes light the wall, then glow, lens fringing, dark corners and grain are added."
+control words = "OPEN" "Text on the sign"
+control pink = color(1, 0.08, 0.35)
+control glow_size = 0.06 0.0..0.3 "Glow size as a share of the picture"
+control flicker = 0.35 0.0..1.0 "How much the tubes flicker"
+
+letters = font(text=$words, fontsize=1.3, type="poly")
+outline = resample(letters, length=0.02)
+tubes = sweep::2.0(outline, surfaceshape="tube", radius=0.028, cols=10)
+lit = points(tubes) {
+    float dip = noise(floor(@Time * 24) * 7.3) < 0.38;
+    v@Cd = $pink * (1 - $flicker * dip);
+}
+sign = null(lit, material=gas)
+
+# One brick, copied in rows that shift by half a brick.
+brick = box(size=[0.46, 0.2, 0.16])
+soft = polybevel::3.0(brick, offset=0.015)
+rows = detail() {
+    for (int y = -11; y <= 11; y++) for (int x = -13; x <= 13; x++) {
+        int id = (y + 50) * 100 + x + 50;
+        int pt = addpoint(0, set((x + (abs(y) % 2) * 0.5) * 0.49, y * 0.225, -0.32 + 0.025 * rand(id)));
+        setpointattrib(0, "Cd", pt, lerp({.42, .15, .09}, {.2, .09, .07}, float(rand(id + 5))));
+    }
+}
+wall = copy(soft, rows, material=clay)
+mortar = box(size=[14, 6, 0.1], t=[0, 0, -0.36], material=cement)
+all = merge(sign, wall, mortar)
+
+shader gas {
+    tint = geompropvalue(geomprop="Cd", signature="color3")
+    look = standard_surface(base=0, specular=0, emission=9, emission_color=tint)
+}
+shader clay {
+    tint = geompropvalue(geomprop="Cd", signature="color3")
+    grit = unifiednoise3d(freq=[22, 22, 22], octaves=4)
+    colour = mix(fg=tint, bg=[0.03, 0.02, 0.02], mix=grit)
+    look = standard_surface(base=1, base_color=colour, specular_roughness=0.75)
+}
+material cement(color=[0.06, 0.055, 0.05], rough=0.9)
+light moon(grid, pos=[-5, 5, 5], size=[3, 3], kelvin=9500, exposure=5.5)
+
+camera focal=45
+camera 1 eye=[-1.6, -0.5, 6.4] look=[0, 0, 0]
+camera 72 eye=[1.4, -0.3, 5.8] look=[0, 0, 0]
+
+comp {
+    haze = glow(picture, threshold=0.8, bright=1.1, size=$glow_size)
+    fringe = chromaticaberration(haze, overallscale=0.02)
+    corners = vignette(fringe, bright=0.35, circle_radius=0.85, blur=0.5)
+    final = contrast(corners, contrast=1.08, center=0.2)
+}

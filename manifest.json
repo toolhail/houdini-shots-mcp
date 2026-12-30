@@ -1,0 +1,30 @@
+{
+  "manifest_version": "0.4",
+  "name": "houdini-shots-mcp",
+  "display_name": "Houdini Shots",
+  "version": "0.2.0",
+  "description": "Describe a shot in plain words and build it in Houdini: modeling, FX, shaders, lighting and comp.",
+  "author": {"name": "Houdini Shots"},
+  "homepage": "https://gitlab.com/naokioleo/houdini-shots-mcp",
+  "license": "MIT",
+  "keywords": ["houdini", "vfx", "vex", "3d", "modeling", "rendering", "shaders", "lighting", "compositing"],
+  "server": {
+    "type": "uv",
+    "entry_point": "server.py",
+    "mcp_config": {
+      "command": "uv",
+      "args": ["run", "--directory", "${__dirname}", "server.py"],
+      "env": {"HOUDINI_SHOTS_HFS": "${user_config.houdini_folder}"}
+    }
+  },
+  "user_config": {
+    "houdini_folder": {
+      "type": "string",
+      "title": "Houdini folder",
+      "description": "Leave empty to use the newest Houdini found",
+      "required": false,
+      "default": ""
+    }
+  },
+  "compatibility": {"platforms": ["win32", "darwin", "linux"], "runtimes": {"python": ">=3.11"}}
+}

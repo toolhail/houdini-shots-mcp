@@ -1,0 +1,87 @@
+title = "Burst"
+prompt = "Blow an object apart: shards fly out, bounce on the floor and settle."
+description = "An object blows apart: shards fly out, bounce on the floor and settle."
+frames = 96
+
+[params]
+count = { default = 1500, min = 1, max = 50000, help = "Number of shards" }
+speed = { default = 6.0, min = 0.1, max = 40.0, help = "Launch speed in metres per second" }
+upward = { default = 0.6, min = 0.0, max = 3.0, help = "Extra lift" }
+shard_size = { default = 0.05, min = 0.002, max = 1.0 }
+bounce = { default = 0.35, min = 0.0, max = 0.9, help = "Energy kept on each floor hit" }
+start = { default = 0.25, min = 0.0, max = 20.0, help = "Seconds before the blast" }
+tint = { default = [0.9, 0.25, 0.08], color = true }
+seed = { default = 1, min = 0, max = 100000 }
+
+[[nodes]]
+name = "shards"
+over = "detail"
+vex = '''
+float t = max(0, @Time - chf("../../start"));
+int seed = chi("../../seed");
+float g = 9.81, keep = chf("../../bounce"), size = chf("../../shard_size");
+vector tint = chv("../../tint");
+for (int i = 0; i < chi("../../count"); i++) {
+    vector4 r = random(set(float(i), float(seed), 0.5));
+    vector dir = sample_sphere_uniform(set(r.x, r.y, r.z));
+    // Fill a ball sitting on the floor, then throw each shard away from its middle.
+    vector pos = normalize(dir) * pow(r.w, 1.0 / 3) * 0.45 + {0, 0.5, 0};
+    float s = size * fit01(pow(random(i * 7.31 + seed), 3), 0.4, 2.2);
+    vector vel = (normalize(dir) + set(0, chf("../../upward"), 0)) * chf("../../speed") * fit01(random(i + 0.7), 0.3, 1);
+    float floor = s * 0.5, left = t, spin_time = 0;
+    pos.y = max(pos.y, floor);
+    // Solve each arc exactly, so any frame can be computed on its own.
+    for (int hit = 0; hit < 12 && left > 0; hit++) {
+        float land = (vel.y + sqrt(vel.y * vel.y + 2 * g * (pos.y - floor))) / g;
+        float dt = min(left, land);
+        pos += vel * dt;
+        pos.y -= 0.5 * g * dt * dt;
+        spin_time += dt * pow(0.6, hit);
+        left -= dt;
+        vel.y = -(vel.y - g * dt) * keep;
+        vel.x *= 0.65;
+        vel.z *= 0.65;
+        if (dt < land || vel.y < 0.15) break;
+    }
+    pos.y = max(pos.y, floor);
+    int pt = addpoint(0, pos);
+    vector axis = normalize(sample_direction_uniform(set(random(i + 11.0), random(i + 12.0))));
+    vector4 turn = quaternion(spin_time * fit01(random(i + 3.0), 2, 14) + r.x * 6.28, axis);
+    setpointattrib(0, "orient", pt, turn);
+    setpointattrib(0, "pscale", pt, s);
+    setpointattrib(0, "Cd", pt, tint * fit01(random(i + 5.0), 0.35, 1.1));
+}
+'''
+
+[[nodes]]
+name = "shard"
+type = "box"
+parms = { size = [1.0, 0.35, 0.7] }
+
+[[nodes]]
+name = "copies"
+type = "copytopoints::2.0"
+inputs = ["shard", "shards"]
+material = "paint"
+
+[[nodes]]
+name = "floor"
+type = "grid"
+parms = { size = [60.0, 60.0], rows = 2, cols = 2 }
+material = "ground"
+
+[[nodes]]
+name = "all"
+type = "merge"
+inputs = ["copies", "floor"]
+
+[materials]
+paint = { color = [1.0, 1.0, 1.0], basecolor_usePointColor = 1, rough = 0.35, coat = 0.4 }
+ground = { color = [0.08, 0.085, 0.1], rough = 0.7 }
+
+[camera]
+focal = 40.0
+keys = [
+  { frame = 1, eye = [2.5, 1.0, 6.5], target = [0.0, 0.7, 0.0] },
+  { frame = 96, eye = [-1.5, 1.6, 7.0], target = [0.0, 0.6, 0.0] },
+]
