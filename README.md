@@ -54,8 +54,7 @@ Windows with Houdini 21.0. Paths for Linux and macOS are included but untested.
 claude plugin install houdini-shots --marketplace toolhail/houdini-shots-mcp
 ```
 
-then restart Claude Code. If it does not know `--marketplace`, update Claude Code, or run `claude plugin marketplace add toolhail/houdini-shots-mcp`
-and `claude plugin install houdini-shots@houdini-shots`. If the tools are missing the first time, the download was still running: open `/mcp` and
+then restart Claude Code. It needs Claude Code 2.1.292 or newer: run `claude update` first if the command fails. If the tools are missing the first time, the download was still running: open `/mcp` and
 reconnect. Get new versions with `claude plugin marketplace update houdini-shots` and `claude plugin update houdini-shots@houdini-shots`. To work in your open Houdini window as well, also follow steps 1 and 3 below.
 
 **Apps that open `.mcpb` files, such as Claude Desktop:** download the file from
