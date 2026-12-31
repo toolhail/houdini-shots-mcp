@@ -2,6 +2,8 @@
 
 Describe a shot in plain words and let your AI agent build it in Houdini: modeling, FX, shaders, lighting and comp.
 
+In Claude Code: `claude plugin install houdini-shots --marketplace toolhail/houdini-shots-mcp` ([other apps and requirements](#setup))
+
 ![Neon sign, enamel mug, comet, night city](media/shots.jpg)
 
 You write a prompt:
@@ -46,11 +48,18 @@ More in [guide/fast_emitters.md](guide/fast_emitters.md) and [guide/fast_smoke.m
 Needs Houdini with any licence, [uv](https://docs.astral.sh/uv/), and an agent that supports MCP. Built and tested on
 Windows with Houdini 21.0. Paths for Linux and macOS are included but untested.
 
+**Claude Code:** with `uv` and Python 3.11 or newer already installed, run
+
+```
+claude plugin install houdini-shots --marketplace toolhail/houdini-shots-mcp
+```
+
+then restart Claude Code. If it does not know `--marketplace`, update Claude Code, or run `claude plugin marketplace add toolhail/houdini-shots-mcp`
+and `claude plugin install houdini-shots@houdini-shots`. If the tools are missing the first time, the download was still running: open `/mcp` and
+reconnect. Get new versions with `claude plugin marketplace update houdini-shots` and `claude plugin update houdini-shots@houdini-shots`. To work in your open Houdini window as well, also follow steps 1 and 3 below.
+
 **Apps that open `.mcpb` files, such as Claude Desktop:** download the file from
 [Releases](https://gitlab.com/naokioleo/houdini-shots-mcp/-/releases) and open it.
-
-**As a Claude Code plugin:** the repository is one. It needs `uv` and Python 3.11 or newer already installed. If the tools are missing the
-first time, the download was still running: open `/mcp` and reconnect. Try it with `claude --plugin-dir <this folder>`. To work in your open Houdini window as well, also follow steps 1 and 3 below.
 
 **Everything else:**
 

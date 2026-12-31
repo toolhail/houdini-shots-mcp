@@ -1,0 +1,14 @@
+{
+  "name": "houdini-shots",
+  "owner": {
+    "name": "toolhail"
+  },
+  "description": "Houdini Shots, installed straight from its repository.",
+  "plugins": [
+    {
+      "name": "houdini-shots",
+      "source": "./",
+      "description": "Describe a shot in plain words and build it in Houdini: modeling, FX, shaders, lighting and comp. Unofficial; needs Houdini."
+    }
+  ]
+}
